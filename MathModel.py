@@ -183,7 +183,7 @@ class SectionParams:
 
         self.m_mag = 0 #Lo colocamos como un cero para un control de ciclos while
 
-        if(modelo_mk_2==True):     
+        if(modelo_mk_1==True):     
             while (self.m_mag==0):
                 
                 pregunta_1= int(input("¿Desea usar el momento magnético con los datos directos? (1) para si, (2) para no"))
