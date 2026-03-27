@@ -181,7 +181,7 @@ class AnalizadorVigas:
                         expr_str = input(' Función q(x) en N/m (ej. "-3*x**2", "-10*sin(x)"): ')
                         expr = sp.sympify(expr_str)
                     else:
-                        print(" Entrada no reconocida. Descarta carga.")
+                        print(" Entrada no reconocida. Carga descartada.")
                         continue
                         
                     self.cargas_distribuidas.append((expr, x_i, x_f))
