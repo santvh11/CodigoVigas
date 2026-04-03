@@ -181,7 +181,7 @@ class AnalizadorVigas:
                         expr_str = input(' Función q(x) en N/m (ej. "-3*x**2", "-10*sin(x)"): ')
                         expr = sp.sympify(expr_str)
                     else:
-                        print(" Entrada no reconocida. Descarta carga.")
+                        print(" Entrada no reconocida. Carga descartada.")
                         continue
                         
                     self.cargas_distribuidas.append((expr, x_i, x_f))
@@ -250,7 +250,7 @@ class AnalizadorVigas:
 
     def generar_ecuaciones(self):
         """Construye las funciones usando la convención de funciones de singularidad de Sympy y calcula la resistencia."""
-        print("Calculando ecuaciones de beroulli")
+        print("Calculando ecuaciones de Bernoulli")
         
         self.q_x = 0
         
