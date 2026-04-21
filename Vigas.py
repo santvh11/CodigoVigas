@@ -12,19 +12,19 @@ class AnalizadorVigas:
         self.I = 0.0
         self.tipo_apoyos = ""
         self.apoyos = []
-        
+
         # Cargas almacenadas
         self.cargas_puntuales = [] # Lista de (magnitud_N, posicion_m)
         self.momentos = []         # Lista de (magnitud_Nm, posicion_m)
         self.cargas_distribuidas = [] # Lista de (funcion_simbolica, inicio_m, fin_m)
-        
+
         # Funciones matemáticas de la viga
         self.w_x = 0  # Carga transversal
         self.V_x = 0  # Cortante
         self.M_x = 0  # Momento flector
         self.theta_x = 0 # Pendiente
         self.y_x = 0  # Deflexión
-        
+
         # Unidades
         self.u_long = ""
         self.u_fuerza = ""
@@ -155,7 +155,7 @@ class AnalizadorVigas:
         """Solicita las cargas puntuales, momentos y distribuidas"""
 
         print("\n" + "CONVENCIÓN: Fuerza hacia abajo = negativa. Momento antihorario = positivo." + "\n" )
-        
+
         # Cargas puntuales
         while True:
             try:
@@ -187,7 +187,7 @@ class AnalizadorVigas:
                 break
             except:
                 print("Entrada no válida.")
-                
+
         # Cargas Distribuidas
         while True:
             try:
@@ -200,11 +200,11 @@ class AnalizadorVigas:
                     tipo = input(' Ingrese el número del tipo (1 o 2): ').strip()
                     x_i = float(input(f" Inicio en x ({self.u_long}): "))
                     x_f = float(input(f" Fin en x ({self.u_long}): "))
-                    
+
                     if not (0 <= x_i < x_f <= self.L):
                         print(" Rango inválido (debe cumplir 0 <= x_i < x_f <= L). Carga descartada.")
                         continue
-                        
+
                     if tipo == "1":
                         mag = float(input(f" Intensidad en y ({self.u_fuerza}/{self.u_long}, Ej: -5 para bajar): "))
                         expr = sp.sympify(mag)
@@ -214,7 +214,7 @@ class AnalizadorVigas:
                     else:
                         print(" Entrada no reconocida. Carga descartada.")
                         continue
-                        
+
                     self.cargas_distribuidas.append((expr, x_i, x_f))
                 break
             except Exception as e:
@@ -223,58 +223,58 @@ class AnalizadorVigas:
     def calcular_estatica(self):
         """Resuelve el sistema estático de la viga"""
         print("Calculando reacciones...")
-        
+
         S_Fy = 0.0
         S_M0 = 0.0
-        
+
         # Fuerzas Puntuales
         for P, pos in self.cargas_puntuales:
             S_Fy += P
             S_M0 += P * pos
-            
+
         # Momentos Puros
         for M, pos in self.momentos:
             S_M0 += M
-            
+
         # Cargas Distribuidas
         for expr, xi, xf in self.cargas_distribuidas:
             P_eq = sp.integrate(expr, (self.x, xi, xf))
             S_Fy += float(P_eq)
             M_eq = sp.integrate(self.x * expr, (self.x, xi, xf))
             S_M0 += float(M_eq)
-            
+
         print("Cargas externas netas:")
         print(f" Σ Fy  = {S_Fy:.2f} {self.u_fuerza}")
         print(f" Σ M_0 = {S_M0:.2f} {self.u_momento}")
-        
+
         if self.tipo_apoyos == "empotrada":
             x_emp = self.apoyos[0]
             Ry = sp.Symbol('Ry')
             M_emp = sp.Symbol('M_emp')
-            
+
             eq_fy = sp.Eq(S_Fy + Ry, 0)
             eq_m  = sp.Eq(S_M0 + M_emp + Ry * x_emp, 0)
-            
+
             sol = sp.solve((eq_fy, eq_m), (Ry, M_emp))
             self.R1 = float(sol[Ry])
             self.M_empotramiento = float(sol[M_emp])
-            
+
             print(f"\nReacciones en empotramiento (x={x_emp} {self.u_long}):")
             print(f" Fuerza en Y = {self.R1:.2f} {self.u_fuerza}")
             print(f" Momento = {self.M_empotramiento:.2f} {self.u_momento}")
-            
+
         else: # apoyada
             x1, x2 = self.apoyos
             R1 = sp.Symbol('R1')
             R2 = sp.Symbol('R2')
-            
+
             eq_fy = sp.Eq(S_Fy + R1 + R2, 0)
             eq_m  = sp.Eq(S_M0 + R1*x1 + R2*x2, 0)
-            
+
             sol = sp.solve((eq_fy, eq_m), (R1, R2))
             self.R1 = float(sol[R1])
             self.R2 = float(sol[R2])
-            
+
             print(f"\nReacciones en apoyos simples:")
             print(f" R1 (x={x1} {self.u_long}) = {self.R1:.2f} {self.u_fuerza}")
             print(f" R2 (x={x2} {self.u_long}) = {self.R2:.2f} {self.u_fuerza}")
@@ -282,40 +282,40 @@ class AnalizadorVigas:
     def generar_ecuaciones(self):
         """Construye las funciones usando la convención de funciones de singularidad de Sympy y calcula la resistencia."""
         print("Calculando ecuaciones de Bernoulli")
-        
+
         self.q_x = 0
-        
+
         for P, pos in self.cargas_puntuales:
             self.q_x += P * sp.SingularityFunction(self.x, pos, -1)
-            
+
         for expr, xi, xf in self.cargas_distribuidas:
             self.q_x += expr * sp.SingularityFunction(self.x, xi, 0)
             self.q_x -= expr * sp.SingularityFunction(self.x, xf, 0)
-            
+
         if self.tipo_apoyos == "empotrada":
             self.q_x += self.R1 * sp.SingularityFunction(self.x, self.apoyos[0], -1)
             self.q_x -= self.M_empotramiento * sp.SingularityFunction(self.x, self.apoyos[0], -2)
         else:
             self.q_x += self.R1 * sp.SingularityFunction(self.x, self.apoyos[0], -1)
             self.q_x += self.R2 * sp.SingularityFunction(self.x, self.apoyos[1], -1)
-            
+
         for M, pos in self.momentos:
             self.q_x -= M * sp.SingularityFunction(self.x, pos, -2)
-            
+
         print("Integrando función de carga neta para obtener Cortante (V)...")
         self.V_x = sp.integrate(self.q_x, self.x)
-        
+
         print("Integrando Cortante para obtener Momento Flector (M)...")
         self.M_x = sp.integrate(self.V_x, self.x)
-        
+
         print("Realizando la doble integración para Resistencia de Materiales...")
         theta_eq = sp.integrate(self.M_x, self.x)
         y_eq = sp.integrate(theta_eq, self.x)
-        
+
         C1, C2 = sp.symbols('C1 C2')
         theta_full = (theta_eq + C1) / self.EI_Nm2
         y_full = (y_eq + C1 * self.x + C2) / self.EI_Nm2
-        
+
         # Aplicamos las ecuaciones de frontera
         if self.tipo_apoyos == "empotrada":
             x_emp = self.apoyos[0]
@@ -331,23 +331,23 @@ class AnalizadorVigas:
             y1_val = y_full.subs(self.x, x1 + eps1)
             y2_val = y_full.subs(self.x, x2 + eps2)
             sol = sp.solve((y1_val, y2_val), (C1, C2))
-            
+
         self.theta_x = theta_full.subs(sol)
         self.y_x = y_full.subs(sol)
 
     def graficar(self):
         """Grafica los cuatro diagramas: Cortante, Momento, Pendiente y Deflexión"""
         print("Generando graficas (esto puede tomar unos segundos)...")
-        
+
         # Vector de puntos a evaluar
         x_vals = np.linspace(0.0, self.L, 500)
-        
+
         # Conversión de ecuaciones simbólicas de SymPy a funciones numéricas de NumPy.
         V_num = sp.lambdify(self.x, self.V_x.rewrite(sp.Piecewise), 'numpy')
         M_num = sp.lambdify(self.x, self.M_x.rewrite(sp.Piecewise), 'numpy')
         theta_num = sp.lambdify(self.x, self.theta_x.rewrite(sp.Piecewise), 'numpy')
         y_num = sp.lambdify(self.x, self.y_x.rewrite(sp.Piecewise), 'numpy')
-        
+
         try:
             # Se calculan los valores de y para todos los x_vals
             V_y = V_num(x_vals)
@@ -372,11 +372,11 @@ class AnalizadorVigas:
         # Plot
         fig, axs = plt.subplots(4, 1, figsize=(10, 12), sharex=True)
         fig.suptitle('Análisis Computacional de la Viga', fontsize=16, fontweight='bold')
-        
+
         nombres = [f'Cortante, V ({self.u_fuerza})', f'Momento Flector, M ({self.u_momento})', 'Pendiente, θ (rad)', f'Deflexión, y ({self.u_long})']
         datos = [V_y, M_y, t_y, y_y]
         colores = ['#e63946', '#f4a261', '#2a9d8f', '#264653']
-        
+
         for i in range(4):
             ax = axs[i]
             y_data = np.asarray(datos[i], dtype=float)
@@ -385,13 +385,13 @@ class AnalizadorVigas:
             ax.axhline(0, color='black', linewidth=1)
             ax.grid(True, linestyle='--', alpha=0.6)
             ax.set_ylabel(nombres[i], fontweight='bold', fontsize=9)
-            
+
             # Anotar Max y Min
             max_val = np.max(y_data)
             min_val = np.min(y_data)
             x_max = x_vals[np.argmax(y_data)]
             x_min = x_vals[np.argmin(y_data)]
-            
+
             ax.plot(x_max, max_val, 'ko', markersize=4)
             ax.plot(x_min, min_val, 'ko', markersize=4)
 
@@ -400,7 +400,7 @@ class AnalizadorVigas:
                 if v == 0 or 0.01 <= abs(v) <= 999999:
                     return f"{v:.2f}"
                 return f"{v:.2e}"
-            
+
             ax.annotate(fmt(max_val), (x_max, max_val), textcoords="offset points", xytext=(0,5), ha='center', fontsize=8)
             ax.annotate(fmt(min_val), (x_min, min_val), textcoords="offset points", xytext=(0,-10), ha='center', fontsize=8)
 
