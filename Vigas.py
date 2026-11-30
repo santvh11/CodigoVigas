@@ -325,8 +325,7 @@ class AnalizadorVigas:
             self.q_x += P * sp.SingularityFunction(self.x, pos, -1)
 
         for expr, xi, xf in self.cargas_distribuidas:
-            self.q_x += expr * sp.SingularityFunction(self.x, xi, 0)
-            self.q_x -= expr * sp.SingularityFunction(self.x, xf, 0)
+            self.q_x += sp.Piecewise((expr, (self.x >= xi) & (self.x <= xf)), (0, True))
 
         if self.tipo_apoyos == "empotrada":
             self.q_x += self.R1 * sp.SingularityFunction(self.x, self.apoyos[0], -1)
@@ -402,6 +401,9 @@ class AnalizadorVigas:
                 t_y = np.full_like(x_vals, t_y)
             if isinstance(y_y, (int, float)):
                 y_y = np.full_like(x_vals, y_y)
+
+            if not all(np.all(np.isfinite(arr)) for arr in (V_y, M_y, t_y, y_y)):
+                raise ValueError
 
         except Exception:
             # Evaluacion punto a punto (fallback robusto)
